@@ -33,17 +33,6 @@ const tokenService = {
       process.env.REFRESH_JWT_SECRET
     ),
 
-  generateEmailToken: user =>
-    signToken(
-      {
-        _id: user._id,
-        userId: user.userId,
-        email: user.email,
-      },
-      process.env.EMAIL_SECRET,
-      "1h"
-    ),
-
   // + admin tokens carry adminId, which AuthMiddleware.authAdmin reads
   generateAdminJwtToken: admin =>
     signToken(

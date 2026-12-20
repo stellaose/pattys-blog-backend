@@ -7,7 +7,10 @@ import { AuthService } from "../../service/user/auth.service.js";
 import tokenService from "../../utils/token.js";
 import logger from "../../logger/logger.js";
 import { labelEnum, messagesEnum, statusEnum } from "../../enums/index.js";
-import { createId, getFullName } from "../../utils/helper.js";
+import { createId, generateOtp, getFullName } from "../../utils/helper.js";
+import { trySendEmail } from "../../utils/mailer.js";
+import { forgetPasswordMail, signUpMail } from "../../utils/emailMessages.js";
+import UploadProfileImageService from "../../service/user/profile-image.service.js";
 import {
   userActivityTracking,
   userDescriptions,
@@ -15,8 +18,14 @@ import {
 
 dotenv.config({ quiet: true });
 
-// + Email sending is disabled so others can test: every OTP is this fixed code.
-const TEST_OTP = 123456;
+const OTP_MINUTES = 10;
+
+// ! the code was saved, so a failed send is a 503 the user can retry
+const emailNotSent = () =>
+  new ErrorResponse(
+    messagesEnum.EMAIL_NOT_SENT,
+    statusEnum.statusCode.HTTP_SERVICE_UNAVAILABLE
+  );
 
 export const AuthController = {
   signup: async (req, res, next) => {
@@ -99,6 +108,9 @@ export const AuthController = {
 
       const salt = bcrypt.genSaltSync(10);
       const hashedPassword = bcrypt.hashSync(password, salt);
+      const profileImageUrl = req.file
+        ? await UploadProfileImageService(req.file.buffer)
+        : undefined;
 
       user = await Auth.create({
         userId: createId("user", 24),
@@ -110,18 +122,36 @@ export const AuthController = {
         phone_number,
         gender,
         bio,
+        profile_image_url: profileImageUrl,
         role: "user",
         isEmailVerified: false,
         createdAt: Date.now(),
         updatedAt: null,
       });
 
-      user.emailVerificationToken = TEST_OTP;
+      const code = generateOtp();
+      user.emailVerificationToken = code;
       user.emailVerificationTokenExpires = new Date(
-        Date.now() + 10 * 60 * 1000
+        Date.now() + OTP_MINUTES * 60 * 1000
       );
 
       await user.save();
+
+      // ! no email, no account: remove it so the person can simply sign up again
+      const emailSent = await trySendEmail(
+        { to: user.email, ...signUpMail(user.first_name, code) },
+        labelEnum.USER_SIGNUP
+      );
+
+      if (!emailSent) {
+        logger.error(
+          `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.USER_SIGNUP}-${messagesEnum.EMAIL_NOT_SENT}`
+        );
+        await Auth.deleteOne({ userId: user.userId });
+        user = undefined;
+        throw emailNotSent();
+      }
+
       const userObj = user.toObject();
       delete userObj.password;
       delete userObj.emailVerificationToken;
@@ -317,6 +347,9 @@ export const AuthController = {
         );
       }
 
+      const code = generateOtp();
+      let mail;
+
       if (isSignupPasswordOtp) {
         if (user.isEmailVerified) {
           logger.warn(
@@ -328,10 +361,11 @@ export const AuthController = {
           );
         }
 
-        user.emailVerificationToken = TEST_OTP;
+        user.emailVerificationToken = code;
         user.emailVerificationTokenExpires = new Date(
-          Date.now() + 10 * 60 * 1000
+          Date.now() + OTP_MINUTES * 60 * 1000
         );
+        mail = signUpMail(user.first_name, code);
       } else {
         if (!user.isEmailVerified) {
           logger.warn(
@@ -343,11 +377,21 @@ export const AuthController = {
           );
         }
 
-        user.passwordToken = TEST_OTP;
-        user.passwordTokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+        user.passwordToken = code;
+        user.passwordTokenExpires = new Date(
+          Date.now() + OTP_MINUTES * 60 * 1000
+        );
+        mail = forgetPasswordMail(user.first_name, code, OTP_MINUTES);
       }
 
       await user.save();
+
+      if (
+        !(await trySendEmail({ to: user.email, ...mail }, labelEnum.RESEND_OTP))
+      ) {
+        throw emailNotSent();
+      }
+
       const userObj = {
         first_name: user?.first_name,
         last_name: user?.last_name,
@@ -369,7 +413,7 @@ export const AuthController = {
       return res.status(statusEnum.statusCode.HTTP_OK).json({
         code: statusEnum.statusCode.HTTP_OK,
         success: true,
-        message: "Check your email for a 6-digit code to verify your account.",
+        message: messagesEnum.OTP_RESENT,
         user: userObj,
       });
     } catch (error) {
@@ -520,10 +564,25 @@ export const AuthController = {
         );
       }
 
-      user.passwordToken = TEST_OTP;
-      user.passwordTokenExpires = new Date(Date.now() + 10 * 60 * 1000);
+      const code = generateOtp();
+      user.passwordToken = code;
+      user.passwordTokenExpires = new Date(
+        Date.now() + OTP_MINUTES * 60 * 1000
+      );
 
       await user.save();
+
+      if (
+        !(await trySendEmail(
+          {
+            to: user.email,
+            ...forgetPasswordMail(user.first_name, code, OTP_MINUTES),
+          },
+          labelEnum.USER_FORGET_PASSWORD
+        ))
+      ) {
+        throw emailNotSent();
+      }
 
       userActivityTracking(
         user.userId,
@@ -546,7 +605,6 @@ export const AuthController = {
           last_name: user?.last_name,
           user_name: user?.user_name,
           email: user?.email,
-          code: user?.passwordToken,
         },
       });
     } catch (error) {

@@ -55,6 +55,8 @@ export const messagesEnum = {
   // ' Sign up
   SIGNUP_SUCCESSFUL:
     "Thank you for signing up! Please check your email to verify your account.",
+  EMAIL_NOT_SENT: "We couldn't send the email. Please try again in a moment.",
+  OTP_RESENT: "Check your email for a 6-digit code.",
 
   // ; Resend OTP
   RESEND_OTP_SUCCESSFUL:
@@ -125,6 +127,8 @@ export const adminMessagesEnum = {
   ADMIN_ALREADY_DELETED:
     "An admin with this email was deleted; restore them instead of inviting again",
   ADMIN_INVITED_SUCCESSFULLY: "Admin invited successfully",
+  ADMIN_INVITE_EMAIL_NOT_SENT:
+    "Admin invited, but the invite email couldn't be sent. Share the temporary password with them yourself.",
   ROLE_INACTIVE: "This role is inactive and cannot be assigned",
 
   // * Admins

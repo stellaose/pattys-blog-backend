@@ -6,6 +6,7 @@ import { AdminAuthService } from "../service/admin/admin-auth.service.js";
 import AdminRoleService from "../service/admin/admin-role.service.js";
 import { adminMessagesEnum, messagesEnum } from "../enums/index.js";
 import ErrorResponse from "../utils/ErrorHandler.js";
+import { trySendEmail } from "../utils/mailer.js";
 
 // ! mock admin and per-admin permission schemas
 jest.mock("../models/admin/admin-auth.model.js", () => ({
@@ -75,6 +76,15 @@ jest.mock("nanoid", () => ({
   customAlphabet: () => () => "ABCDE",
 }));
 
+// & mock email sending and templates: the invite template puts the password in `html`
+jest.mock("../utils/mailer.js", () => ({ trySendEmail: jest.fn() }));
+jest.mock("../utils/emailMessages.js", () => ({
+  adminInviteMail: ({ password }) => ({
+    subject: "invite",
+    html: `invite ${password}`,
+  }),
+}));
+
 const INVITER_ID = "admin-inviter";
 
 const validBody = {
@@ -140,6 +150,8 @@ beforeEach(() => {
   });
   AdminAuthService.getAdminByEmail.mockResolvedValue(null);
   AdminAuthService.getDeletedAdminByEmail.mockResolvedValue(null);
+  // & invite emails go out unless a test says otherwise
+  trySendEmail.mockResolvedValue(true);
   AdminRoleService.getRoleByRoleId.mockResolvedValue(makeRole());
   AdminRoleService.getRolePermissions.mockResolvedValue([
     { resourceId: "resource-000", permissions: ["read"] },
@@ -189,13 +201,30 @@ describe("AdminController.inviteAdmin", () => {
     expect(body.admin).not.toHaveProperty("password");
   });
 
-  test("returns the temporary password so the inviter can pass it on", async () => {
+  // ! the temporary password goes to the new admin by email, not back to the inviter
+  test("emails the temporary password and leaves it out of the response", async () => {
     mockCreatedAdmin();
+    trySendEmail.mockResolvedValue(true);
 
     const { body } = await call();
 
-    expect(body.temporaryPassword).toBe("abc123");
+    expect(trySendEmail).toHaveBeenCalledTimes(1);
+    expect(trySendEmail.mock.calls[0][0].html).toContain("abc123");
+    expect(body.emailSent).toBe(true);
+    expect(body).not.toHaveProperty("temporaryPassword");
     expect(AdminAuth.create.mock.calls[0][0][0].password).toBe("hashed:abc123");
+  });
+
+  // ? if the email fails, the inviter gets the password so they can pass it on
+  test("returns the temporary password only when the invite email fails", async () => {
+    mockCreatedAdmin();
+    trySendEmail.mockResolvedValue(false);
+
+    const { body } = await call();
+
+    expect(body.emailSent).toBe(false);
+    expect(body.message).toBe(adminMessagesEnum.ADMIN_INVITE_EMAIL_NOT_SENT);
+    expect(body.temporaryPassword).toBe("abc123");
   });
 
   test("uses custom permissions instead of the role's defaults", async () => {

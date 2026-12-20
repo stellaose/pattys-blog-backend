@@ -12,7 +12,6 @@ export const statusEnum = {
     HTTP_TO_MANY_REQUESTS: 429,
     HTTP_CONFLICT: 409,
     HTTP_GONE: 410,
-    SMTP_TRANSACTION_FAILED: 554,
     HTTP_SERVICE_UNAVAILABLE: 503,
   },
   eUserType: {

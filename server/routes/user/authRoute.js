@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { AuthController } from "../../controller/user/auth.controller.js";
 import AuthMiddleware from "../../middleware/AuthMiddleware.js";
+import { signupImageUpload } from "../../middleware/signupImageUpload.js";
 import {
   processJoiValidation,
   userIdParams,
@@ -17,6 +18,7 @@ const router = Router();
 
 router.post(
   "/signup",
+  signupImageUpload,
   processJoiValidation(signup, "payload"),
   AuthController.signup
 );

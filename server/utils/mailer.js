@@ -1,65 +1,66 @@
-import nodemailer from "nodemailer";
-import { google } from "googleapis";
 import dotenv from "dotenv";
+import logger from "../logger/logger.js";
 
 dotenv.config({ quiet: true });
 
-function getRedirectUri() {
-  return (
-    process.env.REDIRECT_URI ||
-    process.env.REDIRECT_URL ||
-    "https://developers.google.com/oauthplayground"
-  );
-}
+// Brevo transactional email API: https://developers.brevo.com/reference/sendtransacemail
+const BREVO_URL = "https://api.brevo.com/v3/smtp/email";
+const SEND_TIMEOUT_MS = 10_000;
 
-function getOAuth2Client() {
-  const refreshToken = process.env.OAUTH_REFRESH_TOKEN?.trim();
-  if (!refreshToken) {
-    throw new Error(
-      "Missing OAUTH_REFRESH_TOKEN. Set it in .env (Gmail OAuth refresh token from OAuth Playground or your app)."
-    );
-  }
+// ! needs BREVO_API_KEY and BREVO_SENDER_EMAIL (a sender verified in Brevo);
+// BREVO_SENDER_NAME is optional
+const getSender = () => {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const email = process.env.BREVO_SENDER_EMAIL?.trim();
 
-  const client = new google.auth.OAuth2(
-    process.env.CLIENT_ID,
-    process.env.CLIENT_SECRET,
-    getRedirectUri()
-  );
-  client.setCredentials({ refresh_token: refreshToken });
-  return client;
-}
+  if (!apiKey) throw new Error("Missing BREVO_API_KEY env var");
+  if (!email) throw new Error("Missing BREVO_SENDER_EMAIL env var");
 
+  return {
+    apiKey,
+    sender: { email, name: process.env.BREVO_SENDER_NAME?.trim() || "Pattys" },
+  };
+};
+
+// > sends one email; throws when Brevo is not configured or rejects it
 export async function sendEmail({ to, subject, html, text, replyTo }) {
-  const oAuth2Client = getOAuth2Client();
-  const accessTokenResponse = await oAuth2Client.getAccessToken();
-  const accessToken =
-    typeof accessTokenResponse === "string"
-      ? accessTokenResponse
-      : accessTokenResponse?.token;
+  const { apiKey, sender } = getSender();
+  const recipients = (Array.isArray(to) ? to : [to]).map(email => ({ email }));
 
-  const transporter = nodemailer.createTransport({
-    service: process.env.SMTP_SERVICE,
-    auth: {
-      type: "OAuth2",
-      user: process.env.SMTP_USER,
-      clientId: process.env.CLIENT_ID,
-      clientSecret: process.env.CLIENT_SECRET,
-      refreshToken: process.env.OAUTH_REFRESH_TOKEN?.trim(),
-      accessToken: accessToken,
+  const response = await fetch(BREVO_URL, {
+    method: "POST",
+    headers: {
+      "api-key": apiKey,
+      "content-type": "application/json",
+      accept: "application/json",
     },
+    body: JSON.stringify({
+      sender,
+      to: recipients,
+      subject,
+      htmlContent: html,
+      textContent: text,
+      ...(replyTo && { replyTo: { email: replyTo } }),
+    }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
 
-  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
-  if (!from) {
-    throw new Error("Missing SMTP_FROM (or SMTP_USER) env var");
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Brevo rejected the email (${response.status}) ${detail}`);
   }
 
-  return transporter.sendMail({
-    from,
-    to,
-    subject,
-    text,
-    html,
-    replyTo,
-  });
+  // * { messageId }
+  return response.json();
+}
+
+// ~ for flows that must not crash when mail fails: logs and returns false
+export async function trySendEmail(mail, label) {
+  try {
+    await sendEmail(mail);
+    return true;
+  } catch (error) {
+    logger.error(`Email not sent::${label}`, error.message);
+    return false;
+  }
 }

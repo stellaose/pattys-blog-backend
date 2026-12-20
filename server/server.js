@@ -1,4 +1,4 @@
-/* eslint-disable no-undef */
+/* eslint-disable no-console */
 import "./load-env.js";
 import app from "./app.js";
 import databaseConnect from "./database/index.js";
