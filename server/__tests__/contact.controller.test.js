@@ -158,7 +158,7 @@ describe("ContactController.createContactMessage", () => {
     const contact = makeContact();
     Contact.create.mockResolvedValue(contact);
     // $ simulate the mail provider being unavailable
-    sendEmail.mockRejectedValue(new Error("SMTP down"));
+    sendEmail.mockRejectedValue(new Error("Brevo down"));
     const res = makeRes();
     const next = jest.fn();
 

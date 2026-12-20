@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>You've been invited to Pattys</title>
+    {{EMAIL_STYLES}}
+  </head>
+  <body>
+    <section class="section">
+      <img
+        src="https://stellaose-bucket.s3.eu-north-1.amazonaws.com/logo.png"
+        alt="logo"
+        class="logo"
+      />
+
+      <div class="container">
+        <p class="greeting">Hello {{first_name}},</p>
+
+        <div class="content">
+          <div class="text">
+            <p>
+              {{inviter}} has invited you to the <span>Pattys</span> admin
+              dashboard as <strong>{{role}}</strong>. Sign in with your email
+              address and this temporary password:
+            </p>
+
+            <div class="code-wrap">
+              <p class="code">{{password}}</p>
+              <p class="code-info">
+                You'll be asked to choose your own password the first time you
+                sign in.
+              </p>
+            </div>
+
+            {{login_link}}
+
+            <p>
+              Weren't expecting this? You can ignore this email and nothing
+              will happen.
+            </p>
+          </div>
+
+          <div class="signature">
+            <p>Regards,</p>
+            <p>The <span>Pattys</span> Team</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>

@@ -23,20 +23,27 @@ const AuthMiddleWare = {
       }
 
       const token = bearerTokenFromHeader.replace("Bearer ", "");
-      jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-        if (err) {
-          logger.warn(
-            `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.AUTH_MIDDLEWARE}-${messagesEnum.INVALID_TOKEN}`
-          );
-          throw new ErrorResponse(
-            messagesEnum.INVALID_TOKEN,
-            statusEnum.statusCode.HTTP_UNAUTHORIZED
-          );
-        }
+      let decoded;
+      try {
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
+      } catch {
+        decoded = undefined;
+      }
 
-        req.userId = decoded.userId;
-        next();
-      });
+      // ! an admin token is signed with the same secret but has no userId; without
+      // this check `findOne({ userId: undefined })` would return the first user
+      if (!decoded?.userId) {
+        logger.warn(
+          `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.AUTH_MIDDLEWARE}-${messagesEnum.INVALID_TOKEN}`
+        );
+        throw new ErrorResponse(
+          messagesEnum.INVALID_TOKEN,
+          statusEnum.statusCode.HTTP_UNAUTHORIZED
+        );
+      }
+
+      req.userId = decoded.userId;
+      next();
     } catch (error) {
       logger.error(
         `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.AUTH_MIDDLEWARE}-${messagesEnum.INTERNAL_SERVER_ERROR}`,
@@ -60,19 +67,27 @@ const AuthMiddleWare = {
       }
 
       const token = bearerTokenFromHeader.replace("Bearer ", "");
-      jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
-        if (err) {
-          logger.warn(
-            `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.AUTH_ADMIN_MIDDLEWARE}-${messagesEnum.INVALID_TOKEN}`
-          );
-          throw new ErrorResponse(
-            messagesEnum.INVALID_TOKEN,
-            statusEnum.statusCode.HTTP_UNAUTHORIZED
-          );
-        }
-        req.adminId = decoded.adminId;
-        next();
-      });
+      let decoded;
+      try {
+        decoded = jwt.verify(token, process.env.JWT_SECRET);
+      } catch {
+        decoded = undefined;
+      }
+
+      // ! a blog user's token is signed with the same secret but has no adminId;
+      // without this check `findOne({ adminId: undefined })` returns the first admin
+      if (!decoded?.adminId) {
+        logger.warn(
+          `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.AUTH_ADMIN_MIDDLEWARE}-${messagesEnum.INVALID_TOKEN}`
+        );
+        throw new ErrorResponse(
+          messagesEnum.INVALID_TOKEN,
+          statusEnum.statusCode.HTTP_UNAUTHORIZED
+        );
+      }
+
+      req.adminId = decoded.adminId;
+      next();
     } catch (error) {
       logger.error(
         `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.AUTH_ADMIN_MIDDLEWARE}-${messagesEnum.INTERNAL_SERVER_ERROR}`,

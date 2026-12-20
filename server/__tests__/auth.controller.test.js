@@ -4,12 +4,13 @@ import { Auth } from "../models/user/auth.model.js";
 import { AuthService } from "../service/user/auth.service.js";
 import tokenService from "../utils/token.js";
 import { messagesEnum } from "../enums/index.js";
+import { trySendEmail } from "../utils/mailer.js";
 import { UserActivityLog } from "../models/user/user-activity-log.model.js";
-
+import UploadProfileImageService from "../service/user/profile-image.service.js";
 
 // ! mock  auth schema
 jest.mock("../models/user/auth.model.js", () => ({
-  Auth: { create: jest.fn() },
+  Auth: { create: jest.fn(), deleteOne: jest.fn() },
 }));
 
 // > mock auth service
@@ -54,8 +55,36 @@ jest.mock("../models/user/user-activity-log.model.js", () => ({
 // =  nanoid ships ESM only, which jest's CJS transform cannot load
 jest.mock("nanoid", () => ({ nanoid: () => "abc123" }));
 
+// ~ the generated code is pinned so tests can check it was emailed
+jest.mock("../utils/helper.js", () => ({
+  ...jest.requireActual("../utils/helper.js"),
+  generateOtp: () => 482913,
+}));
+
+// & mock email sending and templates: each template puts its code or password in `html`
+jest.mock("../utils/mailer.js", () => ({ trySendEmail: jest.fn() }));
+jest.mock("../service/user/profile-image.service.js", () => ({
+  UploadProfileImageService: jest.fn(),
+}));
+jest.mock("../utils/emailMessages.js", () => ({
+  signUpMail: (name, code) => ({ subject: "verify", html: `verify ${code}` }),
+  forgetPasswordMail: (name, code) => ({
+    subject: "reset",
+    html: `reset ${code}`,
+  }),
+  adminLoginOtpMail: (name, code) => ({
+    subject: "login",
+    html: `login ${code}`,
+  }),
+  adminInviteMail: ({ password }) => ({
+    subject: "invite",
+    html: `invite ${password}`,
+  }),
+}));
+
 // * fixed OTP the controller issues while email sending is disabled
-const TEST_OTP = 123456;
+// ? the code generateOtp is pinned to above
+const TEST_OTP = 482913;
 const TEN_MINUTES = 10 * 60 * 1000;
 
 // & fake Mongoose user document with stubbed save() and toObject()
@@ -108,7 +137,16 @@ const expectError = (next, statusCode, message) => {
 // * reset every mock's calls and return values between tests
 beforeEach(() => {
   jest.clearAllMocks();
+  trySendEmail.mockResolvedValue(true);
 });
+
+// $ asserts one email went to `to` carrying `text` (a code)
+const expectEmailed = (to, text) => {
+  expect(trySendEmail).toHaveBeenCalledTimes(1);
+  const [mail] = trySendEmail.mock.calls[0];
+  expect(mail.to).toBe(to);
+  expect(mail.html).toContain(String(text));
+};
 
 // ` POST /auth/signup
 describe("AuthController.signup", () => {
@@ -123,7 +161,7 @@ describe("AuthController.signup", () => {
   };
 
   // ~ email and username are free, so the user is created, saved with the OTP, and returned without secrets
-  test("creates an unverified user with a hashed password and the test OTP", async () => {
+  test("creates an unverified user with a hashed password and emails the code", async () => {
     AuthService.getUserByEmail.mockResolvedValue(null);
     AuthService.getUserByUsername.mockResolvedValue(null);
     const created = makeUser({ isEmailVerified: false });
@@ -144,10 +182,54 @@ describe("AuthController.signup", () => {
     );
     expect(created.emailVerificationToken).toBe(TEST_OTP);
     expect(created.save).toHaveBeenCalled();
+    expectEmailed(created.email, TEST_OTP);
+    expect(UploadProfileImageService).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(201);
     expect(body.success).toBe(true);
+    expect(Auth.deleteOne).not.toHaveBeenCalled();
     expect(body.user).not.toHaveProperty("password");
     expect(body.user).not.toHaveProperty("emailVerificationToken");
+  });
+
+  test("uploads and saves an optional signup image", async () => {
+    AuthService.getUserByEmail.mockResolvedValue(null);
+    AuthService.getUserByUsername.mockResolvedValue(null);
+    const created = makeUser({ isEmailVerified: false });
+    Auth.create.mockImplementation(async values => Object.assign(created, values));
+    UploadProfileImageService.mockResolvedValue("https://images.example/profile.jpg");
+
+    const { body, next } = await call(AuthController.signup, {
+      body: validBody,
+      file: { buffer: Buffer.from("image") },
+    });
+
+    expect(next).not.toHaveBeenCalled();
+    expect(UploadProfileImageService).toHaveBeenCalledWith(Buffer.from("image"));
+    expect(Auth.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        profile_image_url: "https://images.example/profile.jpg",
+      })
+    );
+    expect(body.user.profile_image_url).toBe(
+      "https://images.example/profile.jpg"
+    );
+  });
+
+  // ! no email, no account: the new user is removed so they can sign up again
+  test("removes the account and rejects with 503 when the email can't be sent", async () => {
+    AuthService.getUserByEmail.mockResolvedValue(null);
+    AuthService.getUserByUsername.mockResolvedValue(null);
+    const created = makeUser({ isEmailVerified: false });
+    Auth.create.mockResolvedValue(created);
+    trySendEmail.mockResolvedValue(false);
+
+    const { res, next } = await call(AuthController.signup, {
+      body: validBody,
+    });
+
+    expectError(next, 503, messagesEnum.EMAIL_NOT_SENT);
+    expect(Auth.deleteOne).toHaveBeenCalledWith({ userId: created.userId });
+    expect(res.status).not.toHaveBeenCalled();
   });
 
   // @ each row breaks one required field; no user may be created
@@ -308,6 +390,7 @@ describe("AuthController.resendOtp", () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(user.emailVerificationToken).toBe(TEST_OTP);
+    expectEmailed(user.email, TEST_OTP);
     expect(user.emailVerificationTokenExpires.getTime()).toBeGreaterThan(
       Date.now()
     );
@@ -522,8 +605,8 @@ describe("AuthController.login", () => {
 
 // # POST /auth/forgot-password
 describe("AuthController.forgetPassword", () => {
-  // ? a verified user gets the test OTP saved with an expiry; the response carries the userId and code
-  test("stores the test OTP and returns it with the user id", async () => {
+  // ? a verified user gets a reset code saved with an expiry and emailed to them
+  test("stores a new reset code and emails it", async () => {
     const user = makeUser();
     AuthService.getUserByEmail.mockResolvedValue(user);
 
@@ -535,10 +618,23 @@ describe("AuthController.forgetPassword", () => {
     expect(user.passwordToken).toBe(TEST_OTP);
     expect(user.passwordTokenExpires.getTime()).toBeGreaterThan(Date.now());
     expect(user.save).toHaveBeenCalled();
+    expectEmailed(user.email, TEST_OTP);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(body.data).toEqual(
-      expect.objectContaining({ userId: user.userId, code: TEST_OTP })
-    );
+    expect(body.data).toEqual(expect.objectContaining({ userId: user.userId }));
+    // ! the code only travels by email
+    expect(body.data).not.toHaveProperty("code");
+  });
+
+  // ? the code is saved, so the user can simply ask again
+  test("rejects with 503 when the reset email can't be sent", async () => {
+    AuthService.getUserByEmail.mockResolvedValue(makeUser());
+    trySendEmail.mockResolvedValue(false);
+
+    const { next } = await call(AuthController.forgetPassword, {
+      body: { email: "ada@example.com" },
+    });
+
+    expectError(next, 503, messagesEnum.EMAIL_NOT_SENT);
   });
 
   // ? the email fails format validation before any lookup

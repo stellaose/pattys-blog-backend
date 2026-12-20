@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { customAlphabet, nanoid } from "nanoid";
 
 export const createId = (title, num) =>
@@ -24,3 +25,6 @@ export const percentChange = (current, previous) => {
 };
 
 export const toAnchor = date => (date ? new Date(date) : new Date());
+
+// ! a random 6-digit one-time code; never starts with 0, since codes are stored as numbers
+export const generateOtp = () => crypto.randomInt(100_000, 1_000_000);

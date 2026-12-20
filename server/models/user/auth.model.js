@@ -67,6 +67,9 @@ const AuthSchema = new Schema(
     bio: {
       type: String,
     },
+    profile_image_url: {
+      type: String,
+    },
     role: {
       type: String,
       enum: ["user"],

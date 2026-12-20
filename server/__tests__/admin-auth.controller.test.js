@@ -3,6 +3,7 @@ import { AdminAuthController } from "../controller/admin/admin-auth.controller.j
 import { AdminActivityLog } from "../models/admin/admin-activity-log.model.js";
 import { AdminAuthService } from "../service/admin/admin-auth.service.js";
 import tokenService from "../utils/token.js";
+import { trySendEmail } from "../utils/mailer.js";
 import { adminMessagesEnum, messagesEnum } from "../enums/index.js";
 
 // * fixed secrets so the real token service signs and verifies predictably
@@ -46,7 +47,32 @@ jest.mock("nanoid", () => ({
   customAlphabet: () => () => "ABCDE",
 }));
 
-const TEST_OTP = 654321;
+// ~ the generated code is pinned so tests can check it was emailed
+jest.mock("../utils/helper.js", () => ({
+  ...jest.requireActual("../utils/helper.js"),
+  generateOtp: () => 482913,
+}));
+
+// & mock email sending and templates: each template puts its code or password in `html`
+jest.mock("../utils/mailer.js", () => ({ trySendEmail: jest.fn() }));
+jest.mock("../utils/emailMessages.js", () => ({
+  signUpMail: (name, code) => ({ subject: "verify", html: `verify ${code}` }),
+  forgetPasswordMail: (name, code) => ({
+    subject: "reset",
+    html: `reset ${code}`,
+  }),
+  adminLoginOtpMail: (name, code) => ({
+    subject: "login",
+    html: `login ${code}`,
+  }),
+  adminInviteMail: ({ password }) => ({
+    subject: "invite",
+    html: `invite ${password}`,
+  }),
+}));
+
+// ? the code generateOtp is pinned to above
+const TEST_OTP = 482913;
 const IN_FIFTEEN_MINUTES = () => new Date(Date.now() + 15 * 60 * 1000);
 
 // & fake Mongoose admin document with a stubbed save()
@@ -103,10 +129,31 @@ const expectTracked = fields => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  trySendEmail.mockResolvedValue(true);
 });
+
+// $ asserts one email went to `to` carrying `text` (a code)
+const expectEmailed = (to, text) => {
+  expect(trySendEmail).toHaveBeenCalledTimes(1);
+  const [mail] = trySendEmail.mock.calls[0];
+  expect(mail.to).toBe(to);
+  expect(mail.html).toContain(String(text));
+};
 
 // ` POST /admin/auth/login
 describe("AdminAuthController.login", () => {
+  // ? the code is saved, so the admin can simply sign in again
+  test("rejects with 503 when the code email can't be sent", async () => {
+    AdminAuthService.getAdminByEmail.mockResolvedValue(makeAdmin());
+    trySendEmail.mockResolvedValue(false);
+
+    const { next } = await call(AdminAuthController.login, {
+      body: { email: "ada@example.com", password: "secret123" },
+    });
+
+    expectError(next, 503, messagesEnum.EMAIL_NOT_SENT);
+  });
+
   test("issues a login code for valid credentials and tracks it", async () => {
     const admin = makeAdmin();
     AdminAuthService.getAdminByEmail.mockResolvedValue(admin);
@@ -119,7 +166,9 @@ describe("AdminAuthController.login", () => {
     expect(admin.emailVerificationToken).toBe(TEST_OTP);
     expect(admin.emailVerificationTokenCount).toBe(1);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(body.admin.otp).toBe(TEST_OTP);
+    expectEmailed(admin.email, TEST_OTP);
+    // ! the code only travels by email
+    expect(body.admin).not.toHaveProperty("otp");
     expect(body).not.toHaveProperty("token");
     expectTracked({
       adminId: "admin-1",
@@ -298,7 +347,8 @@ describe("AdminAuthController password reset flow", () => {
     const forgot = await call(AdminAuthController.forgotPassword, {
       body: { email: "ada@example.com" },
     });
-    expect(forgot.body.admin.otp).toBe(TEST_OTP);
+    expectEmailed(admin.email, TEST_OTP);
+    expect(forgot.body.admin).not.toHaveProperty("otp");
 
     const verify = await call(AdminAuthController.verifyForgotPassword, {
       body: { email: "ada@example.com", code: TEST_OTP },

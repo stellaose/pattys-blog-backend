@@ -11,7 +11,12 @@ import {
   messagesEnum,
   statusEnum,
 } from "../../enums/index.js";
-import { getFullName } from "../../utils/helper.js";
+import { generateOtp, getFullName } from "../../utils/helper.js";
+import { trySendEmail } from "../../utils/mailer.js";
+import {
+  adminLoginOtpMail,
+  forgetPasswordMail,
+} from "../../utils/emailMessages.js";
 import {
   adminActivityTracking,
   adminDescriptions,
@@ -19,9 +24,14 @@ import {
 
 dotenv.config({ quiet: true });
 
-// + Email sending is disabled so others can test: every OTP is this fixed code.
-const TEST_OTP = 654321;
 const OTP_MINUTES = 15;
+
+// ! the code was saved, so a failed send is a 503 the admin can retry
+const emailNotSent = () =>
+  new ErrorResponse(
+    messagesEnum.EMAIL_NOT_SENT,
+    statusEnum.statusCode.HTTP_SERVICE_UNAVAILABLE
+  );
 
 const { adminOpCodes, activityStatus, adminStatus } = statusEnum;
 
@@ -39,7 +49,6 @@ export const AdminAuthController = {
       const { email, password } = req.body;
 
       admin = await AdminAuthService.getAdminByEmail(email);
-      console.log(admin);
       if (!admin) {
         logger.warn(
           `${labelEnum.CURRENT_TIME_STAMP}-${adminLabelEnum.ADMIN_LOGIN}-${adminMessagesEnum.INVALID_CREDENTIALS}`
@@ -51,7 +60,6 @@ export const AdminAuthController = {
       }
 
       const isMatch = await bcrypt.compare(password, admin.password);
-      console.log(isMatch)
 
       if (!isMatch) {
         logger.warn(
@@ -73,13 +81,26 @@ export const AdminAuthController = {
         );
       }
 
-      admin.emailVerificationToken = TEST_OTP;
+      const code = generateOtp();
+      admin.emailVerificationToken = code;
       admin.emailVerificationTokenExpires = new Date(
         Date.now() + OTP_MINUTES * 60 * 1000
       );
       admin.emailVerificationTokenCount =
         Number(admin.emailVerificationTokenCount ?? 0) + 1;
       await admin.save();
+
+      if (
+        !(await trySendEmail(
+          {
+            to: admin.email,
+            ...adminLoginOtpMail(admin.first_name, code, OTP_MINUTES),
+          },
+          adminLabelEnum.ADMIN_LOGIN
+        ))
+      ) {
+        throw emailNotSent();
+      }
 
       adminActivityTracking(
         admin.adminId,
@@ -101,8 +122,6 @@ export const AdminAuthController = {
           first_name: admin.first_name,
           last_name: admin.last_name,
           email: admin.email,
-          // + no e-mail is sent, so the code comes back here
-          otp: admin.emailVerificationToken,
         },
       });
     } catch (error) {
@@ -331,12 +350,25 @@ export const AdminAuthController = {
         );
       }
 
-      admin.passwordToken = TEST_OTP;
+      const code = generateOtp();
+      admin.passwordToken = code;
       admin.passwordTokenExpires = new Date(
         Date.now() + OTP_MINUTES * 60 * 1000
       );
       admin.isForgetPasswordOtp = true;
       await admin.save();
+
+      if (
+        !(await trySendEmail(
+          {
+            to: admin.email,
+            ...forgetPasswordMail(admin.first_name, code, OTP_MINUTES),
+          },
+          adminLabelEnum.ADMIN_FORGOT_PASSWORD
+        ))
+      ) {
+        throw emailNotSent();
+      }
 
       adminActivityTracking(
         admin.adminId,
@@ -358,8 +390,6 @@ export const AdminAuthController = {
           first_name: admin.first_name,
           last_name: admin.last_name,
           email: admin.email,
-          // + no e-mail is sent, so the code comes back here
-          otp: admin.passwordToken,
         },
       });
     } catch (error) {

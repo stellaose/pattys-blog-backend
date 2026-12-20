@@ -20,6 +20,8 @@ import {
   createTempPassword,
   getFullName,
 } from "../../utils/helper.js";
+import { trySendEmail } from "../../utils/mailer.js";
+import { adminInviteMail } from "../../utils/emailMessages.js";
 import {
   adminActivityTracking,
   adminDescriptions,
@@ -177,6 +179,21 @@ export const AdminController = {
         `${labelEnum.CURRENT_TIME_STAMP}-${adminLabelEnum.INVITE_ADMIN}-${adminMessagesEnum.ADMIN_INVITED_SUCCESSFULLY}`
       );
 
+      // & the new admin gets their temporary password by email
+      const inviter = await AdminAuthService.getAdminByAdminId(req.adminId);
+      const emailSent = await trySendEmail(
+        {
+          to: admin.email,
+          ...adminInviteMail({
+            first_name: admin.first_name,
+            inviter: inviter ? getFullName(inviter) : "A Pattys admin",
+            role: role.name,
+            password,
+          }),
+        },
+        adminLabelEnum.INVITE_ADMIN
+      );
+
       const adminObj = admin.toObject();
       delete adminObj.password;
       delete adminObj.passwordToken;
@@ -187,11 +204,14 @@ export const AdminController = {
       return res.status(statusEnum.statusCode.HTTP_CREATED).json({
         code: statusEnum.statusCode.HTTP_CREATED,
         success: true,
-        message: adminMessagesEnum.ADMIN_INVITED_SUCCESSFULLY,
+        message: emailSent
+          ? adminMessagesEnum.ADMIN_INVITED_SUCCESSFULLY
+          : adminMessagesEnum.ADMIN_INVITE_EMAIL_NOT_SENT,
         admin: adminObj,
         permissions: adminPermissions,
-        // + no invite e-mail is sent, so the inviter passes this on to the new admin
-        temporaryPassword: password,
+        emailSent,
+        // ! only when the email failed, so the inviter can pass it on themselves
+        ...(!emailSent && { temporaryPassword: password }),
       });
     } catch (error) {
       if (session.inTransaction()) {

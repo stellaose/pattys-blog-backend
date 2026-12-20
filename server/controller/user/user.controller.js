@@ -33,11 +33,20 @@ export const UserController = {
         `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.USER_GET_PROFILE}-${messagesEnum.USER_FOUND_SUCCESSFULLY}`
       );
 
+      const userObj = user.toObject();
+      delete userObj.password;
+      delete userObj.passwordToken;
+      delete userObj.passwordTokenExpires;
+      delete userObj.emailVerificationToken;
+      delete userObj.emailVerificationTokenExpires;
+      delete userObj.isForgetPasswordOtp;
+      delete userObj.isSignupPasswordOtp;
+
       return res.status(statusEnum.statusCode.HTTP_OK).json({
         code: statusEnum.statusCode.HTTP_OK,
         success: true,
         message: messagesEnum.USER_FOUND_SUCCESSFULLY,
-        user,
+        user: userObj,
       });
     } catch (error) {
       logger.error(
