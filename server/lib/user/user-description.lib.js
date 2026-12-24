@@ -9,6 +9,8 @@ export const userDescriptions = {
   login: userName =>
     `${userName} successfully authenticated and accessed the platform`,
   login_failed: userName => `${userName} login authentication failed`,
+  google_login: userName => `${userName} signed in with Google`,
+  google_login_failed: userName => `${userName} failed to sign in with Google`,
   forgot_password: userName => `${userName} initiated a password reset request`,
   forgot_password_failed: userName =>
     `${userName} failed to initiate a password reset request`,

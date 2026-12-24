@@ -10,6 +10,10 @@ export const messagesEnum = {
   EMAIL_EXISTS: "Email already exists",
   EMAIL_NOT_VERIFIED: "Email not verified",
   EMAIL_ALREADY_VERIFIED: "This e-mail has already been verified.",
+  GOOGLE_CODE_REQUIRED: "Google authorization code is required",
+  GOOGLE_AUTH_FAILED: "Google sign-in failed, please try again",
+  GOOGLE_EMAIL_NOT_VERIFIED: "Your Google e-mail is not verified",
+  GOOGLE_LOGIN_SUCCESSFUL: "Signed in with Google",
   EMAIL_VERIFIED_SUCCESSFULLY: "Email verified successfully",
   EMAIL_SENT_SUCCESSFULLY: "Email sent successfully",
   INVALID_EMAIL: "Invalid email",
@@ -32,6 +36,7 @@ export const messagesEnum = {
   // > Phone Number
   PHONE_NUMBER_REQUIRED: "Phone Number is required",
   INVALID_PHONE_NUMBER: "Invalid phone number",
+  PHONE_NUMBER_EXISTS: "Phone number already exists",
 
   // ? Verification
   VERIFICATION_CODE_REQUIRED: "Verification code is required",

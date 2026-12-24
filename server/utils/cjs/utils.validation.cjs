@@ -66,6 +66,9 @@ module.exports = {
     email: Joi.string().email().required(),
     password: Joi.string().required(),
   }),
+  googleLogin: Joi.object().keys({
+    code: Joi.string().required(),
+  }),
   forgetPassword: Joi.object().keys({
     email: Joi.string().email().required(),
   }),

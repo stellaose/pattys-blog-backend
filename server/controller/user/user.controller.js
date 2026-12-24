@@ -9,6 +9,7 @@ import UserService from "../../service/user/user.service.js";
 import logger from "../../logger/logger.js";
 import { labelEnum, messagesEnum, statusEnum } from "../../enums/index.js";
 import { getFullName } from "../../utils/helper.js";
+import UploadProfileImageService from "../../service/user/profile-image.service.js";
 import {
   userActivityTracking,
   userDescriptions,
@@ -93,6 +94,12 @@ export const UserController = {
         throw new ErrorResponse(
           messagesEnum.USER_NOT_FOUND,
           statusEnum.statusCode.HTTP_NOT_FOUND
+        );
+      }
+
+      if (req.file) {
+        updatedDetails.profile_image_url = await UploadProfileImageService(
+          req.file.buffer
         );
       }
 

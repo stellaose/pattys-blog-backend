@@ -55,4 +55,15 @@ describe("signupImageUpload", () => {
     expect(response.status).toBe(400);
     expect(response.body.message).toBe("Only image files are allowed");
   });
+
+  test("rejects requests that are not multipart form data", async () => {
+    const response = await request(createApp())
+      .post("/signup")
+      .send({ email: "ada@example.com" });
+
+    expect(response.status).toBe(415);
+    expect(response.body.message).toBe(
+      "Content-Type must be multipart/form-data"
+    );
+  });
 });
