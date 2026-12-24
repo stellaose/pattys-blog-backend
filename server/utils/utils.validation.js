@@ -14,6 +14,7 @@ export const {
   resendOtpParams,
   resendOtp,
   login,
+  googleLogin,
   forgetPassword,
   verifyForgetPassword,
   resetPassword,

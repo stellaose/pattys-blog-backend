@@ -7,10 +7,17 @@ import { AuthService } from "../../service/user/auth.service.js";
 import tokenService from "../../utils/token.js";
 import logger from "../../logger/logger.js";
 import { labelEnum, messagesEnum, statusEnum } from "../../enums/index.js";
-import { createId, generateOtp, getFullName } from "../../utils/helper.js";
+import {
+  createId,
+  createRandomPassword,
+  createUsernameFromEmail,
+  generateOtp,
+  getFullName,
+} from "../../utils/helper.js";
 import { trySendEmail } from "../../utils/mailer.js";
 import { forgetPasswordMail, signUpMail } from "../../utils/emailMessages.js";
 import UploadProfileImageService from "../../service/user/profile-image.service.js";
+import GoogleAuthService from "../../service/user/google-auth.service.js";
 import {
   userActivityTracking,
   userDescriptions,
@@ -18,14 +25,79 @@ import {
 
 dotenv.config({ quiet: true });
 
-const OTP_MINUTES = 10;
+// ~ finds the account by Google id, then by e-mail (linking Google to it),
+// ~ or creates a verified one
+const signInWithGoogle = async profile => {
+  const salt = bcrypt.genSaltSync(10);
 
-// ! the code was saved, so a failed send is a 503 the user can retry
-const emailNotSent = () =>
-  new ErrorResponse(
-    messagesEnum.EMAIL_NOT_SENT,
-    statusEnum.statusCode.HTTP_SERVICE_UNAVAILABLE
-  );
+  let user =
+    (await AuthService.getUserByGoogleId(profile.googleId)) ||
+    (await AuthService.getUserByEmail(profile.email));
+
+  if (!user) {
+    user = await Auth.create({
+      userId: createId("user", 24),
+      googleId: profile.googleId,
+      first_name: profile.first_name,
+      last_name: profile.last_name,
+      user_name: await AuthService.getAvailableUsername(
+        createUsernameFromEmail(profile.email)
+      ),
+      email: profile.email,
+      password: bcrypt.hashSync(createRandomPassword(), salt),
+      profile_image_url: profile.picture,
+      role: "user",
+      isEmailVerified: true,
+      createdAt: Date.now(),
+      updatedAt: null,
+    });
+    return { user, isNewUser: true };
+  }
+
+  if (!user.googleId) {
+    // + same e-mail signed up with a password before: link Google to it
+    user.googleId = profile.googleId;
+
+    if (!user.isEmailVerified) {
+      // ! the password was never proven to belong to this e-mail's owner,
+      // ! so it is replaced; the owner can set one with "forgot password"
+      user.password = bcrypt.hashSync(createRandomPassword(), salt);
+      user.isEmailVerified = true;
+      user.emailVerificationToken = undefined;
+      user.emailVerificationTokenExpires = undefined;
+    }
+
+    if (!user.profile_image_url && profile.picture) {
+      user.profile_image_url = profile.picture;
+    }
+
+    user.updatedAt = new Date();
+    await user.save();
+  }
+
+  return { user, isNewUser: false };
+};
+
+// # same response shape as login, so the frontend treats them alike
+const sendGoogleLogin = (res, { user, isNewUser }, message) => {
+  const userObj = user.toObject();
+  delete userObj.password;
+  delete userObj.googleId;
+  delete userObj.passwordToken;
+  delete userObj.passwordTokenExpires;
+  delete userObj.emailVerificationToken;
+  delete userObj.emailVerificationTokenExpires;
+
+  return res.status(statusEnum.statusCode.HTTP_OK).json({
+    code: statusEnum.statusCode.HTTP_OK,
+    success: true,
+    message,
+    isNewUser,
+    user: userObj,
+    token: tokenService.generateJwtToken(user),
+    refreshToken: tokenService.generateRefreshJwtToken(user),
+  });
+};
 
 export const AuthController = {
   signup: async (req, res, next) => {
@@ -106,6 +178,19 @@ export const AuthController = {
         );
       }
 
+      const existingPhoneNumber =
+        await AuthService.getUserByPhoneNumber(phone_number);
+
+      if (existingPhoneNumber) {
+        logger.warn(
+          `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.USER_SIGNUP}-${messagesEnum.PHONE_NUMBER_EXISTS}`
+        );
+        throw new ErrorResponse(
+          messagesEnum.PHONE_NUMBER_EXISTS,
+          statusEnum.statusCode.HTTP_BAD_REQUEST
+        );
+      }
+
       const salt = bcrypt.genSaltSync(10);
       const hashedPassword = bcrypt.hashSync(password, salt);
       const profileImageUrl = req.file
@@ -132,7 +217,7 @@ export const AuthController = {
       const code = generateOtp();
       user.emailVerificationToken = code;
       user.emailVerificationTokenExpires = new Date(
-        Date.now() + OTP_MINUTES * 60 * 1000
+        Date.now() + process.env.OTP_MINUTES * 60 * 1000
       );
 
       await user.save();
@@ -149,7 +234,10 @@ export const AuthController = {
         );
         await Auth.deleteOne({ userId: user.userId });
         user = undefined;
-        throw emailNotSent();
+        throw new ErrorResponse(
+          messagesEnum.EMAIL_NOT_SENT,
+          statusEnum.statusCode.HTTP_SERVICE_UNAVAILABLE
+        );
       }
 
       const userObj = user.toObject();
@@ -363,7 +451,7 @@ export const AuthController = {
 
         user.emailVerificationToken = code;
         user.emailVerificationTokenExpires = new Date(
-          Date.now() + OTP_MINUTES * 60 * 1000
+          Date.now() + process.env.OTP_MINUTES * 60 * 1000
         );
         mail = signUpMail(user.first_name, code);
       } else {
@@ -379,9 +467,9 @@ export const AuthController = {
 
         user.passwordToken = code;
         user.passwordTokenExpires = new Date(
-          Date.now() + OTP_MINUTES * 60 * 1000
+          Date.now() + process.env.OTP_MINUTES * 60 * 1000
         );
-        mail = forgetPasswordMail(user.first_name, code, OTP_MINUTES);
+        mail = forgetPasswordMail(user.first_name, code, process.env.OTP_MINUTES);
       }
 
       await user.save();
@@ -389,7 +477,10 @@ export const AuthController = {
       if (
         !(await trySendEmail({ to: user.email, ...mail }, labelEnum.RESEND_OTP))
       ) {
-        throw emailNotSent();
+        throw new ErrorResponse(
+          messagesEnum.EMAIL_NOT_SENT,
+          statusEnum.statusCode.HTTP_SERVICE_UNAVAILABLE
+        );
       }
 
       const userObj = {
@@ -533,6 +624,53 @@ export const AuthController = {
     }
   },
 
+  googleLogin: async (req, res, next) => {
+    let user;
+    try {
+      const { code } = req.body;
+
+      if (!code) {
+        logger.warn(
+          `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.USER_GOOGLE_LOGIN}-${messagesEnum.GOOGLE_CODE_REQUIRED}`
+        );
+        throw new ErrorResponse(
+          messagesEnum.GOOGLE_CODE_REQUIRED,
+          statusEnum.statusCode.HTTP_BAD_REQUEST
+        );
+      }
+
+      const profile = await GoogleAuthService(code);
+      const result = await signInWithGoogle(profile);
+      user = result.user;
+
+      userActivityTracking(
+        user.userId,
+        statusEnum.opCodes.GOOGLE_LOGIN,
+        statusEnum.activityStatus.SUCCESS,
+        userDescriptions.google_login(user.user_name),
+        getFullName(user)
+      );
+      logger.info(
+        `${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.USER_GOOGLE_LOGIN}-${messagesEnum.GOOGLE_LOGIN_SUCCESSFUL}`
+      );
+
+      return sendGoogleLogin(res, result, messagesEnum.GOOGLE_LOGIN_SUCCESSFUL);
+    } catch (error) {
+      logger.error(
+        `Google login failed::${labelEnum.CURRENT_TIME_STAMP}-${labelEnum.USER_GOOGLE_LOGIN}`,
+        error.message
+      );
+      userActivityTracking(
+        user?.userId,
+        statusEnum.opCodes.GOOGLE_LOGIN,
+        statusEnum.activityStatus.FAILED,
+        userDescriptions.google_login_failed,
+        user && getFullName(user)
+      );
+      next(error);
+    }
+  },
+
   forgetPassword: async (req, res, next) => {
     let user;
     try {
@@ -567,7 +705,7 @@ export const AuthController = {
       const code = generateOtp();
       user.passwordToken = code;
       user.passwordTokenExpires = new Date(
-        Date.now() + OTP_MINUTES * 60 * 1000
+        Date.now() + process.env.OTP_MINUTES * 60 * 1000
       );
 
       await user.save();
@@ -576,12 +714,15 @@ export const AuthController = {
         !(await trySendEmail(
           {
             to: user.email,
-            ...forgetPasswordMail(user.first_name, code, OTP_MINUTES),
+            ...forgetPasswordMail(user.first_name, code, process.env.OTP_MINUTES),
           },
           labelEnum.USER_FORGET_PASSWORD
         ))
       ) {
-        throw emailNotSent();
+        throw new ErrorResponse(
+          messagesEnum.EMAIL_NOT_SENT,
+          statusEnum.statusCode.HTTP_SERVICE_UNAVAILABLE
+        );
       }
 
       userActivityTracking(

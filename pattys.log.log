@@ -1185,3 +1185,86 @@
 2026-12-17T17:36:28.725Z [INFO]: [32m17-Dec-2026, 15:51:05-UserController::getMyProfile-User found successfully[0m
 2026-12-17T17:36:36.691Z [INFO]: [32m17-Dec-2026, 15:51:05-UserController::getMyProfile-User found successfully[0m
 2026-12-17T17:36:38.096Z [INFO]: [32m17-Dec-2026, 15:51:05-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-20T11:24:43.904Z [WARN]: [33m20-Dec-2026, 12:19:11-AuthMiddleware::auth-Unauthorized[0m
+2026-12-20T11:24:43.912Z [ERROR]: [31m20-Dec-2026, 12:19:11-AuthMiddleware::auth-undefined[0m
+2026-12-20T11:24:43.960Z [WARN]: [33m20-Dec-2026, 12:19:11-AuthMiddleware::auth-Unauthorized[0m
+2026-12-20T11:24:43.960Z [ERROR]: [31m20-Dec-2026, 12:19:11-AuthMiddleware::auth-undefined[0m
+2026-12-20T11:46:49.452Z [WARN]: [33m20-Dec-2026, 12:44:32-AuthController::signup-Username already exists[0m
+2026-12-20T11:46:49.457Z [ERROR]: [31mSignup failed::20-Dec-2026, 12:44:32-AuthController::signup[0m
+2026-12-20T11:46:59.606Z [ERROR]: [31mSignup failed::20-Dec-2026, 12:44:32-AuthController::signup[0m
+2026-12-20T11:50:59.091Z [ERROR]: [31mCloudinary upload failed::401-Invalid cloud_name Pattys[0m
+2026-12-20T11:50:59.099Z [ERROR]: [31mSignup failed::20-Dec-2026, 12:48:22-AuthController::signup[0m
+2026-12-20T11:51:50.708Z [ERROR]: [31mCloudinary upload failed::401-Invalid cloud_name Pattys[0m
+2026-12-20T11:51:50.709Z [ERROR]: [31mSignup failed::20-Dec-2026, 12:48:22-AuthController::signup[0m
+2026-12-20T11:52:33.360Z [INFO]: [32m20-Dec-2026, 12:52:08-AuthController::signup-User created successfully[0m
+2026-12-20T11:52:33.520Z [INFO]: [32muserActivityTracking: activity for USRSGNUP tracked[0m
+2026-12-20T11:54:01.097Z [INFO]: [32m20-Dec-2026, 12:52:08-AuthController::signup-User created successfully[0m
+2026-12-20T11:54:01.246Z [INFO]: [32muserActivityTracking: activity for USRSGNUP tracked[0m
+2026-12-20T11:54:15.361Z [WARN]: [33m20-Dec-2026, 12:52:08-AuthController::signup-Phone number already exists[0m
+2026-12-20T11:54:15.363Z [ERROR]: [31mSignup failed::20-Dec-2026, 12:52:08-AuthController::signup[0m
+2026-12-20T11:54:42.559Z [INFO]: [32m20-Dec-2026, 12:52:08-AuthController::signup-User created successfully[0m
+2026-12-20T11:54:42.711Z [INFO]: [32muserActivityTracking: activity for USRSGNUP tracked[0m
+2026-12-23T08:33:36.938Z [INFO]: [32m23-Dec-2026, 09:24:46-AuthController::signup-User created successfully[0m
+2026-12-23T08:33:37.086Z [INFO]: [32muserActivityTracking: activity for USRSGNUP tracked[0m
+2026-12-23T08:34:30.333Z [INFO]: [32m23-Dec-2026, 09:24:46-AuthController::verifyEmail-Email verified successfully[0m
+2026-12-23T08:34:30.493Z [INFO]: [32muserActivityTracking: activity for USRVRYEML tracked[0m
+2026-12-23T08:34:44.295Z [INFO]: [32m23-Dec-2026, 09:24:46-AuthController::login-undefined[0m
+2026-12-23T08:34:44.450Z [INFO]: [32muserActivityTracking: activity for USRLGN tracked[0m
+2026-12-23T08:34:44.922Z [INFO]: [32m23-Dec-2026, 09:24:46-UserController::getMyProfile-User found successfully[0m
+2026-12-23T08:34:45.706Z [INFO]: [32m23-Dec-2026, 09:24:46-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T08:35:43.823Z [WARN]: [33m23-Dec-2026, 09:24:46-AuthMiddleware::auth-Unauthorized[0m
+2026-12-23T08:35:43.825Z [ERROR]: [31m23-Dec-2026, 09:24:46-AuthMiddleware::auth-undefined[0m
+2026-12-23T08:35:43.925Z [WARN]: [33m23-Dec-2026, 09:24:46-AuthMiddleware::auth-Unauthorized[0m
+2026-12-23T08:35:43.925Z [ERROR]: [31m23-Dec-2026, 09:24:46-AuthMiddleware::auth-undefined[0m
+2026-12-23T09:43:59.655Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-23T09:43:59.658Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-23T09:45:50.344Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-23T09:45:50.348Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-23T09:53:28.793Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-23T09:53:28.802Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-23T09:53:48.849Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-23T09:53:48.853Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-23T10:02:05.659Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-23T10:02:05.663Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-23T10:13:45.843Z [ERROR]: [31mGoogle sign-in failed::invalid_request[0m
+2026-12-23T10:13:45.849Z [ERROR]: [31mGoogle login failed::23-Dec-2026, 11:01:59-AuthController::googleLogin[0m
+2026-12-23T10:16:32.031Z [ERROR]: [31mGoogle sign-in failed::invalid_request[0m
+2026-12-23T10:16:32.032Z [ERROR]: [31mGoogle login failed::23-Dec-2026, 11:01:59-AuthController::googleLogin[0m
+2026-12-23T10:18:03.490Z [WARN]: [33mNo activity operation found for code 20[0m
+2026-12-23T10:18:03.493Z [INFO]: [32m23-Dec-2026, 11:17:46-AuthController::googleLogin-Signed in with Google[0m
+2026-12-23T10:18:04.367Z [INFO]: [32m23-Dec-2026, 11:17:46-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:18:05.132Z [INFO]: [32m23-Dec-2026, 11:17:46-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:26:57.684Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:27:10.951Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:27:43.717Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:30:16.101Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:30:17.143Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:30:32.767Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:30:38.235Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:30:39.185Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:31:22.966Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:31:24.120Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:32:32.755Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:32:34.114Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:33:09.371Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:33:10.190Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:37:14.844Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:37:15.840Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:37:28.262Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:37:28.793Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:41:12.527Z [INFO]: [32m23-Dec-2026, 11:24:32-UserController::getMyProfile-User found successfully[0m
+2026-12-23T10:41:13.154Z [INFO]: [32m23-Dec-2026, 11:24:32-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-23T10:46:30.036Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-23T10:46:30.041Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-23T10:48:55.802Z [INFO]: [32m23-Dec-2026, 11:46:28-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-24T17:33:19.727Z [ERROR]: [31mCloudinary upload failed::no status-provider error[0m
+2026-12-24T17:33:19.731Z [ERROR]: [31mCloudinary upload failed::no status-no secure_url returned[0m
+2026-12-24T17:45:06.532Z [INFO]: [32m24-Dec-2026, 18:33:15-BlogController::getAllBlogs-Blogs fetched successfully[0m
+2026-12-24T17:54:11.193Z [INFO]: [32m24-Dec-2026, 18:33:15-AuthController::logout-Logout successful[0m
+2026-12-24T17:54:11.234Z [WARN]: [33m24-Dec-2026, 18:33:15-AuthMiddleware::auth-Unauthorized[0m
+2026-12-24T17:54:11.235Z [ERROR]: [31m24-Dec-2026, 18:33:15-AuthMiddleware::auth-undefined[0m
+2026-12-24T17:54:11.528Z [INFO]: [32muserActivityTracking: activity for USRLGOUT tracked[0m
+2026-12-24T18:02:28.281Z [WARN]: [33mNo activity operation found for code 20[0m
+2026-12-24T18:02:28.285Z [INFO]: [32m24-Dec-2026, 18:33:15-AuthController::googleLogin-Signed in with Google[0m
+2026-12-24T18:02:30.793Z [INFO]: [32m24-Dec-2026, 18:33:15-UserController::getMyProfile-User found successfully[0m
+2026-12-24T18:02:31.339Z [INFO]: [32m24-Dec-2026, 18:33:15-BlogController::getAllBlogs-Blogs fetched successfully[0m

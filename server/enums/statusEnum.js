@@ -9,6 +9,8 @@ export const statusEnum = {
     HTTP_OK: 200,
     HTTP_UNAUTHORIZED: 401,
     HTTP_UNPROCESSABLE_ENTITY: 422,
+    HTTP_PAYLOAD_TOO_LARGE: 413,
+    HTTP_UNSUPPORTED_MEDIA_TYPE: 415,
     HTTP_TO_MANY_REQUESTS: 429,
     HTTP_CONFLICT: 409,
     HTTP_GONE: 410,
@@ -37,6 +39,7 @@ export const statusEnum = {
     REMOVE_BLOG_REACTION: 17,
     CREATE_REVIEW: 18,
     DELETE_REVIEW: 19,
+    GOOGLE_LOGIN: 20,
   },
   adminOpCodes: {
     LOGIN_REQUEST: 1,

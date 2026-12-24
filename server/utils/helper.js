@@ -13,6 +13,18 @@ export const createRoleCode = () =>
 // ! returned once when the admin is invited; they replace it on first sign-in
 export const createTempPassword = () => nanoid(12);
 
+// ! for Google accounts: nobody knows it, "forgot password" sets a real one
+export const createRandomPassword = () =>
+  crypto.randomBytes(32).toString("hex");
+
+// ~ "Ada.Lovelace+blog@gmail.com" -> "adalovelaceblog"
+export const createUsernameFromEmail = email =>
+  email
+    .split("@")[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, 20) || "user";
+
 export const getFullName = person => {
   return `${person.first_name} ${person.last_name}`;
 };

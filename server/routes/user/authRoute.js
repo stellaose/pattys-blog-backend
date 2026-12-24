@@ -8,6 +8,7 @@ import {
   signup,
   verifyEmail,
   login,
+  googleLogin,
   forgetPassword,
   verifyForgetPassword,
   resetPassword,
@@ -39,6 +40,12 @@ router.post(
   "/login",
   processJoiValidation(login, "payload"),
   AuthController.login
+);
+
+router.post(
+  "/google",
+  processJoiValidation(googleLogin, "payload"),
+  AuthController.googleLogin
 );
 
 router.post(

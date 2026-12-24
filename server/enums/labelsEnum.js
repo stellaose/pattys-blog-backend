@@ -10,6 +10,7 @@ export const labelEnum = {
   USER_CHANGE_PASSWORD: "AuthController::changePassword",
   RESEND_OTP: "AuthController::resendOtp",
   USER_LOGIN: "AuthController::login",
+  USER_GOOGLE_LOGIN: "AuthController::googleLogin",
   USER_LOGOUT: "AuthController::logout",
 
   // < USER

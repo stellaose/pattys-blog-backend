@@ -19,6 +19,7 @@ jest.mock("../service/user/auth.service.js", () => ({
     getUserByEmail: jest.fn(),
     getUserByUsername: jest.fn(),
     getUserByUserId: jest.fn(),
+    getUserByPhoneNumber: jest.fn(),
   },
 }));
 
@@ -64,7 +65,8 @@ jest.mock("../utils/helper.js", () => ({
 // & mock email sending and templates: each template puts its code or password in `html`
 jest.mock("../utils/mailer.js", () => ({ trySendEmail: jest.fn() }));
 jest.mock("../service/user/profile-image.service.js", () => ({
-  UploadProfileImageService: jest.fn(),
+  __esModule: true,
+  default: jest.fn(),
 }));
 jest.mock("../utils/emailMessages.js", () => ({
   signUpMail: (name, code) => ({ subject: "verify", html: `verify ${code}` }),
@@ -195,8 +197,12 @@ describe("AuthController.signup", () => {
     AuthService.getUserByEmail.mockResolvedValue(null);
     AuthService.getUserByUsername.mockResolvedValue(null);
     const created = makeUser({ isEmailVerified: false });
-    Auth.create.mockImplementation(async values => Object.assign(created, values));
-    UploadProfileImageService.mockResolvedValue("https://images.example/profile.jpg");
+    Auth.create.mockImplementation(async values =>
+      Object.assign(created, values)
+    );
+    UploadProfileImageService.mockResolvedValue(
+      "https://images.example/profile.jpg"
+    );
 
     const { body, next } = await call(AuthController.signup, {
       body: validBody,
@@ -204,7 +210,9 @@ describe("AuthController.signup", () => {
     });
 
     expect(next).not.toHaveBeenCalled();
-    expect(UploadProfileImageService).toHaveBeenCalledWith(Buffer.from("image"));
+    expect(UploadProfileImageService).toHaveBeenCalledWith(
+      Buffer.from("image")
+    );
     expect(Auth.create).toHaveBeenCalledWith(
       expect.objectContaining({
         profile_image_url: "https://images.example/profile.jpg",

@@ -7,6 +7,9 @@ jest.mock("../models/user/auth.model.js", () => ({
   Auth: { findOne: jest.fn() },
 }));
 
+// =  nanoid ships ESM only, which jest's CJS transform cannot load
+jest.mock("nanoid", () => ({ nanoid: () => "abc123" }));
+
 // $ reset calls and make every lookup find nothing
 beforeEach(() => {
   jest.clearAllMocks();
@@ -27,5 +30,20 @@ describe("AuthService", () => {
     await AuthService.getUserByUserId("user-abc123");
 
     expect(Auth.findOne).toHaveBeenCalledWith({ userId: "user-abc123" });
+  });
+
+  // ? Google sign-up uses the e-mail's name when nobody has it yet
+  test("getAvailableUsername keeps the name when it is free", async () => {
+    await expect(AuthService.getAvailableUsername("ada")).resolves.toBe("ada");
+    expect(Auth.findOne).toHaveBeenCalledWith({ user_name: "ada" });
+  });
+
+  // ? a taken name gets 4 digits added
+  test("getAvailableUsername adds digits when the name is taken", async () => {
+    Auth.findOne.mockResolvedValueOnce({ user_name: "ada" });
+
+    await expect(AuthService.getAvailableUsername("ada")).resolves.toMatch(
+      /^ada\d{4}$/
+    );
   });
 });

@@ -53,9 +53,21 @@ const AuthSchema = new Schema(
       type: String,
       required: [true, "Password is required"],
     },
+    // + set when the account signs in with Google
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
     phone_number: {
       type: String,
-      required: [true, "Phone number is required"],
+      // ! Google does not share phone numbers, so Google accounts may have none
+      required: [
+        function () {
+          return !this.googleId;
+        },
+        "Phone number is required",
+      ],
       trim: true,
       minLength: 11,
       maxLength: 14,

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { UserController } from "../../controller/user/user.controller.js";
 import AuthMiddleware from "../../middleware/AuthMiddleware.js";
+import { profileImageUpload } from "../../middleware/signupImageUpload.js";
 import {
   processJoiValidation,
   userIdParams,
@@ -13,8 +14,9 @@ router.get("/my-profile", AuthMiddleware.auth, UserController.getMyProfile);
 
 router.patch(
   "/update-me",
-  processJoiValidation(updateProfile, "payload"),
   AuthMiddleware.auth,
+  profileImageUpload,
+  processJoiValidation(updateProfile, "payload"),
   UserController.updateUser
 );
 
